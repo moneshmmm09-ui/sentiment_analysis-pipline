@@ -1,119 +1,161 @@
-# ================================
-# Hugging Face Sentiment Analysis
-# Multiple Programs in One File
-# ================================
-
+import streamlit as st
 import pandas as pd
 from transformers import pipeline
 
-# Load Sentiment Analysis Pipeline
-classifier = pipeline(
-    "sentiment-analysis",
-    model="distilbert/distilbert-base-uncased-finetuned-sst-2-english"
+# Load Hugging Face Sentiment Analysis Model
+@st.cache_resource
+def load_model():
+    return pipeline(
+        "sentiment-analysis",
+        model="distilbert/distilbert-base-uncased-finetuned-sst-2-english"
+    )
+
+classifier = load_model()
+
+# Page Configuration
+st.set_page_config(
+    page_title="Hugging Face Sentiment Analysis",
+    page_icon="😊",
+    layout="wide"
 )
 
-print("=" * 60)
-print("      HUGGING FACE SENTIMENT ANALYSIS PROJECT")
-print("=" * 60)
+st.title("🤗 Hugging Face Sentiment Analysis")
+st.write("Analyze text sentiment using the Hugging Face Transformers pipeline.")
 
-# --------------------------------------------------
-# Program 1 : Single Sentence Sentiment Analysis
-# --------------------------------------------------
-print("\n1. SINGLE SENTENCE SENTIMENT ANALYSIS")
-text = input("Enter a sentence: ")
+# Sidebar
+menu = st.sidebar.selectbox(
+    "Select Program",
+    [
+        "Single Sentence",
+        "Multiple Sentences",
+        "Customer Review",
+        "CSV File Analysis"
+    ]
+)
 
-result = classifier(text)
+# ----------------------------------------
+# Program 1: Single Sentence
+# ----------------------------------------
+if menu == "Single Sentence":
 
-print("\nResult")
-print("Text       :", text)
-print("Sentiment  :", result[0]["label"])
-print("Confidence :", round(result[0]["score"] * 100, 2), "%")
+    st.header("Single Sentence Sentiment Analysis")
 
-# --------------------------------------------------
-# Program 2 : Multiple Sentence Analysis
-# --------------------------------------------------
-print("\n" + "=" * 60)
-print("2. MULTIPLE SENTENCE SENTIMENT ANALYSIS")
-print("=" * 60)
+    text = st.text_area("Enter a sentence")
 
-texts = [
-    "I love Artificial Intelligence.",
-    "The movie was boring.",
-    "The food is delicious.",
-    "The service is very poor.",
-    "This laptop is amazing."
-]
+    if st.button("Analyze"):
 
-results = classifier(texts)
+        if text.strip():
 
-for text, result in zip(texts, results):
-    print("\nSentence :", text)
-    print("Sentiment:", result["label"])
-    print("Confidence:", round(result["score"] * 100, 2), "%")
+            result = classifier(text)[0]
 
-# --------------------------------------------------
-# Program 3 : Count Positive and Negative Reviews
-# --------------------------------------------------
-print("\n" + "=" * 60)
-print("3. POSITIVE VS NEGATIVE COUNT")
-print("=" * 60)
+            st.success("Analysis Completed")
 
-positive = 0
-negative = 0
+            st.write("**Text:**", text)
+            st.write("**Sentiment:**", result["label"])
+            st.write("**Confidence:**", f"{result['score']*100:.2f}%")
 
-for result in results:
-    if result["label"] == "POSITIVE":
-        positive += 1
-    else:
-        negative += 1
+# ----------------------------------------
+# Program 2: Multiple Sentences
+# ----------------------------------------
+elif menu == "Multiple Sentences":
 
-print("Positive Reviews :", positive)
-print("Negative Reviews :", negative)
+    st.header("Multiple Sentence Analysis")
 
-# --------------------------------------------------
-# Program 4 : Customer Review Analysis
-# --------------------------------------------------
-print("\n" + "=" * 60)
-print("4. CUSTOMER REVIEW ANALYSIS")
-print("=" * 60)
+    texts = [
+        "I love Artificial Intelligence.",
+        "The movie was boring.",
+        "The food is delicious.",
+        "The service is very poor.",
+        "This laptop is amazing."
+    ]
 
-review = input("Enter Customer Review: ")
+    if st.button("Run Analysis"):
 
-prediction = classifier(review)
+        results = classifier(texts)
 
-print("\nCustomer Review :", review)
-print("Prediction      :", prediction[0]["label"])
-print("Confidence      :", round(prediction[0]["score"] * 100, 2), "%")
+        positive = 0
+        negative = 0
 
-# --------------------------------------------------
-# Program 5 : CSV File Sentiment Analysis
-# --------------------------------------------------
-print("\n" + "=" * 60)
-print("5. CSV FILE SENTIMENT ANALYSIS")
-print("=" * 60)
+        data = []
 
-try:
-    df = pd.read_csv("reviews.csv")
+        for text, result in zip(texts, results):
 
-    sentiments = []
-    confidence = []
+            data.append({
+                "Sentence": text,
+                "Sentiment": result["label"],
+                "Confidence": round(result["score"]*100,2)
+            })
 
-    for review in df["Review"]:
-        result = classifier(review)[0]
-        sentiments.append(result["label"])
-        confidence.append(round(result["score"] * 100, 2))
+            if result["label"] == "POSITIVE":
+                positive += 1
+            else:
+                negative += 1
 
-    df["Sentiment"] = sentiments
-    df["Confidence"] = confidence
+        st.dataframe(pd.DataFrame(data))
 
-    print(df)
+        st.success(f"Positive Reviews : {positive}")
+        st.error(f"Negative Reviews : {negative}")
 
-    df.to_csv("Sentiment_Output.csv", index=False)
+# ----------------------------------------
+# Program 3: Customer Review
+# ----------------------------------------
+elif menu == "Customer Review":
 
-    print("\nSentiment_Output.csv saved successfully.")
+    st.header("Customer Review Analysis")
 
-except FileNotFoundError:
-    print("reviews.csv not found.")
-    print("Create a CSV file with a column named 'Review'.")
+    review = st.text_area("Enter Customer Review")
 
-print("\nProject Completed Successfully.")
+    if st.button("Predict"):
+
+        if review.strip():
+
+            result = classifier(review)[0]
+
+            st.write("### Prediction")
+
+            st.success(result["label"])
+
+            st.metric(
+                "Confidence",
+                f"{result['score']*100:.2f}%"
+            )
+
+# ----------------------------------------
+# Program 4: CSV File
+# ----------------------------------------
+elif menu == "CSV File Analysis":
+
+    st.header("CSV File Sentiment Analysis")
+
+    uploaded_file = st.file_uploader(
+        "Upload reviews.csv",
+        type=["csv"]
+    )
+
+    if uploaded_file is not None:
+
+        df = pd.read_csv(uploaded_file)
+
+        sentiments = []
+        confidence = []
+
+        for review in df["Review"]:
+
+            result = classifier(review)[0]
+
+            sentiments.append(result["label"])
+            confidence.append(round(result["score"]*100,2))
+
+        df["Sentiment"] = sentiments
+        df["Confidence"] = confidence
+
+        st.dataframe(df)
+
+        csv = df.to_csv(index=False).encode("utf-8")
+
+        st.download_button(
+            "Download Results",
+            csv,
+            "Sentiment_Output.csv",
+            "text/csv"
+        )
