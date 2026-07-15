@@ -1,69 +1,37 @@
-import streamlit as st
+
+# Install first:
+# pip install transformers torch
+
 from transformers import pipeline
 
-# Page Configuration
-st.set_page_config(
-    page_title="Sentiment Analysis GenAI Bot",
-    page_icon="🤖",
-    layout="centered"
+# Load the Hugging Face sentiment analysis model
+sentiment_analyzer = pipeline(
+    "sentiment-analysis",
+    model="distilbert-base-uncased-finetuned-sst-2-english"
 )
 
-# Load Hugging Face Pipeline
-@st.cache_resource
-def load_model():
-    return pipeline(
-        "sentiment-analysis",
-        model="distilbert-base-uncased-finetuned-sst-2-english"
-    )
+print("=" * 50)
+print("🤖 Hugging Face Sentiment Analysis")
+print("=" * 50)
 
-classifier = load_model()
+while True:
+    text = input("\nEnter a sentence (type 'exit' to quit): ")
 
-# Title
-st.title("🤖 Sentiment Analysis GenAI Bot")
-st.write("Analyze whether a review or sentence is Positive or Negative using Hugging Face Transformers.")
+    if text.lower() == "exit":
+        print("👋 Thank you!")
+        break
 
-# Text Input
-review = st.text_area(
-    "Enter your Review",
-    height=180,
-    placeholder="Example: This movie is amazing!"
-)
+    result = sentiment_analyzer(text)
 
-# Analyze Button
-if st.button("Analyze Sentiment"):
+    label = result[0]["label"]
+    score = result[0]["score"]
 
-    if review.strip() == "":
-        st.warning("Please enter some text.")
+    print("\nPrediction Result")
+    print("-" * 30)
+
+    if label == "POSITIVE":
+        print("😊 Sentiment : Positive")
     else:
-        with st.spinner("Analyzing..."):
+        print("😞 Sentiment : Negative")
 
-            result = classifier(review)
-
-            label = result[0]["label"]
-            score = result[0]["score"]
-
-            st.subheader("Prediction")
-
-            if label == "POSITIVE":
-                st.success(f"😊 Positive")
-            else:
-                st.error(f"😞 Negative")
-
-            st.write(f"**Confidence:** {score*100:.2f}%")
-
-            st.progress(float(score))
-
-# Sidebar
-st.sidebar.title("About")
-st.sidebar.info(
-    """
-    **Model**
-    - distilbert-base-uncased-finetuned-sst-2-english
-
-    **Library**
-    - Hugging Face Transformers
-
-    **Framework**
-    - Streamlit
-    """
-)
+    print(f"📊 Confidence : {score * 100:.2f}%")
