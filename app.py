@@ -1,37 +1,53 @@
-
-# Install first:
-# pip install transformers torch
-
+import streamlit as st
 from transformers import pipeline
 
-# Load the Hugging Face sentiment analysis model
-sentiment_analyzer = pipeline(
-    "sentiment-analysis",
-    model="distilbert-base-uncased-finetuned-sst-2-english"
+# Page Configuration
+st.set_page_config(
+    page_title="Sentiment Analysis",
+    page_icon="😊",
+    layout="centered"
 )
 
-print("=" * 50)
-print("🤖 Hugging Face Sentiment Analysis")
-print("=" * 50)
+# Title
+st.title("😊 Sentiment Analysis Project")
+st.write("Enter a sentence to analyze its sentiment.")
 
-while True:
-    text = input("\nEnter a sentence (type 'exit' to quit): ")
+# Load Hugging Face model
+@st.cache_resource
+def load_model():
+    return pipeline(
+        "sentiment-analysis",
+        model="distilbert-base-uncased-finetuned-sst-2-english"
+    )
 
-    if text.lower() == "exit":
-        print("👋 Thank you!")
-        break
+classifier = load_model()
 
-    result = sentiment_analyzer(text)
+# User Input
+text = st.text_area(
+    "Enter a sentence:",
+    placeholder="Example: I love this movie!"
+)
 
-    label = result[0]["label"]
-    score = result[0]["score"]
+# Analyze Button
+if st.button("Analyze Sentiment"):
 
-    print("\nPrediction Result")
-    print("-" * 30)
+    if text.strip():
 
-    if label == "POSITIVE":
-        print("😊 Sentiment : Positive")
+        with st.spinner("Analyzing..."):
+            result = classifier(text)
+
+        label = result[0]["label"]
+        score = result[0]["score"]
+
+        st.subheader("Prediction")
+
+        if label == "POSITIVE":
+            st.success("😊 Positive Sentiment")
+        else:
+            st.error("😞 Negative Sentiment")
+
+        st.write(f"**Sentiment:** {label}")
+        st.write(f"**Confidence Score:** {score:.4f}")
+
     else:
-        print("😞 Sentiment : Negative")
-
-    print(f"📊 Confidence : {score * 100:.2f}%")
+        st.warning("Please enter a sentence.")
